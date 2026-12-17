@@ -1,719 +1,443 @@
-<!DOCTYPE html>
-<html lang="vi" class="scroll-smooth">
+﻿<!DOCTYPE html>
+<html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hoàng Văn An | Product & UI/UX Designer Portfolio</title>
-    
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        gray: {
-                            900: '#121212',
-                            800: '#1E1E1E',
-                            700: '#2D2D2D',
-                        },
-                        primary: '#6366f1', // Indigo 500
-                        secondary: '#ec4899', // Pink 500
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Merge Camping Game</title>
+    <link rel="icon" type="image/png" href="assets/images_webp/ui/icon_map.webp">
+    <link rel="preload" as="image" href="assets/images_webp/ui/splash.jpg" fetchpriority="high">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css?v=12.40">
+</head>
+<body>
+    <div id="game-app">
+        <!-- MÀN HÌNH SPLASH VIDEO KHI TẢI GAME -->
+        <div id="splash-screen" class="splash-screen" role="status" aria-live="polite" style="position:absolute;inset:0;z-index:99999;background:#2b3d27;">
+            <img class="splash-bg-img" src="assets/images_webp/ui/splash.jpg" alt="My Camp Trip" fetchpriority="high" decoding="sync">
+            <video id="splash-video" class="splash-bg-video" autoplay muted playsinline preload="metadata" poster="assets/images_webp/ui/splash.jpg" aria-hidden="true">
+                <source src="assets/images_webp/ui/splash.mp4" type="video/mp4">
+            </video>
+            <div class="splash-bottom-shade" aria-hidden="true"></div>
+            <div class="splash-loader-wrap">
+                <div class="splash-progress-track">
+                    <div id="splash-progress-fill" class="splash-progress-fill" style="width: 8%;"></div>
+                </div>
+                <div id="splash-progress-label" class="splash-progress-label">Đang tải khu trại... 8%</div>
+            </div>
+        </div>
+        <script>
+            (function () {
+                var splash = document.getElementById('splash-screen');
+                var video = document.getElementById('splash-video');
+                var fill = document.getElementById('splash-progress-fill');
+                var label = document.getElementById('splash-progress-label');
+                if (!splash || !fill || !label) return;
+
+                var startTime = Date.now();
+                var FALLBACK_SHOW_MS = 1400;
+                var HOLD_LAST_FRAME_MS = 350;
+                var SKIP_AFTER_MS = 800;
+                var MAX_WAIT_MS = 5000;
+                var progress = 8;
+                var target = 20;
+                var pageLoaded = false;
+                var videoPlaying = false;
+                var videoEnded = false;
+                var videoFailed = !video;
+                var dismissed = false;
+
+                if (video) {
+                    video.addEventListener('playing', function () {
+                        videoPlaying = true;
+                        video.classList.add('is-ready');
+                    }, { once: true });
+                    video.addEventListener('ended', function () {
+                        videoEnded = true;
+                        try { video.pause(); } catch (e) {}
+                    });
+                    video.addEventListener('error', function () {
+                        videoFailed = true;
+                    });
+                    video.addEventListener('canplay', function () {
+                        var p = video.play();
+                        if (p && typeof p.catch === 'function') {
+                            p.catch(function () { videoFailed = true; });
+                        }
+                    }, { once: true });
+                    var initPlay = video.play();
+                    if (initPlay && typeof initPlay.catch === 'function') {
+                        initPlay.catch(function () {});
                     }
                 }
-            }
-        }
-    </script>
 
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #121212;
-            color: #f3f4f6;
-        }
-        
-        .text-gradient {
-            background: linear-gradient(to right, #818cf8, #e879f9);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
+                function getLoadingPrefix() {
+                    try {
+                        var savedLang = localStorage.getItem('merge_camping_lang');
+                        if (savedLang && savedLang.toLowerCase().indexOf('en') === 0) {
+                            return 'Loading camp...';
+                        }
+                    } catch (e) {}
+                    return 'Đang tải khu trại...';
+                }
 
-        .project-card {
-            transition: all 0.4s ease;
-        }
-        .project-card:hover {
-            transform: translateY(-10px);
-            box-shadow: 0 20px 25px -5px rgba(99, 102, 241, 0.1), 0 10px 10px -5px rgba(99, 102, 241, 0.04);
-        }
+                var prefix = getLoadingPrefix();
 
-        .project-card:hover .project-overlay {
-            opacity: 1;
-        }
+                function renderProgress(val) {
+                    var pct = Math.max(0, Math.min(100, Math.round(val)));
+                    fill.style.width = pct + '%';
+                    label.textContent = prefix + ' ' + pct + '%';
+                }
 
-        .project-overlay {
-            transition: opacity 0.3s ease;
-        }
+                function cleanupVideo() {
+                    if (!video) return;
+                    try {
+                        video.pause();
+                        video.removeAttribute('src');
+                        while (video.firstChild) video.removeChild(video.firstChild);
+                        video.load();
+                    } catch (e) {}
+                }
 
-        .fade-in-up {
-            animation: fadeInUp 0.8s ease forwards;
-            opacity: 0;
-            transform: translateY(20px);
-        }
-        
-        .fade-in-left {
-            animation: fadeInLeft 1s ease forwards;
-            opacity: 0;
-            transform: translateX(50px);
-        }
+                function dismissSplash(immediate) {
+                    if (dismissed) return;
+                    dismissed = true;
+                    renderProgress(100);
+                    if (video) {
+                        try { video.pause(); } catch (e) {}
+                    }
+                    var holdMs = immediate ? 120 : HOLD_LAST_FRAME_MS;
+                    setTimeout(function () {
+                        splash.classList.add('is-hiding');
+                        setTimeout(function () {
+                            cleanupVideo();
+                            if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+                        }, 520);
+                    }, holdMs);
+                }
 
-        @keyframes fadeInUp {
-            to { opacity: 1; transform: translateY(0); }
-        }
-        
-        @keyframes fadeInLeft {
-            to { opacity: 1; transform: translateX(0); }
-        }
-
-        .delay-100 { animation-delay: 100ms; }
-        .delay-200 { animation-delay: 200ms; }
-        .delay-300 { animation-delay: 300ms; }
-        .delay-400 { animation-delay: 400ms; }
-
-        .filter-btn.active {
-            background-color: #6366f1;
-            color: white;
-            border-color: #6366f1;
-        }
-    </style>
-</head>
-<body class="antialiased selection:bg-primary selection:text-white relative">
-
-    <nav class="fixed w-full z-50 top-0 transition-all duration-300 bg-gray-900/80 backdrop-blur-md border-b border-gray-800" id="navbar">
-        <div class="max-w-7xl mx-auto px-6 lg:px-8">
-            <div class="flex items-center justify-between h-20">
-                <div class="flex-shrink-0">
-                    <a href="#" class="text-2xl font-bold tracking-tighter text-white">
-                        AnHV
-                    </a>
-                </div>
-                <div class="hidden md:block">
-                    <div class="ml-10 flex items-baseline space-x-8">
-                        <a href="#home" class="text-gray-300 hover:text-white transition px-3 py-2 text-sm font-medium">Trang chủ</a>
-                        <a href="#services" class="text-gray-300 hover:text-white transition px-3 py-2 text-sm font-medium">Chuyên môn</a>
-                        <a href="#work" class="text-gray-300 hover:text-white transition px-3 py-2 text-sm font-medium">Dự án</a>
-                        <a href="#contact" class="text-gray-300 hover:text-white transition px-3 py-2 text-sm font-medium">Liên hệ</a>
-                    </div>
-                </div>
-                <div class="hidden md:block">
-                    <a href="CV/CV_UIUX_HoangVanAn.pdf" download class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-5 py-2.5 rounded-full text-sm font-medium transition duration-300">
-                        Tải CV
-                    </a>
-                </div>
-                <div class="-mr-2 flex md:hidden">
-                    <button type="button" id="mobile-menu-btn" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-gray-800 focus:outline-none">
-                        <i class="fas fa-bars text-xl"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
-        <div class="md:hidden hidden bg-gray-900 border-b border-gray-800" id="mobile-menu">
-            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-                <a href="#home" class="text-gray-300 hover:text-white block px-3 py-2 rounded-md text-base font-medium">Trang chủ</a>
-                <a href="#services" class="text-gray-300 hover:text-white block px-3 py-2 rounded-md text-base font-medium">Chuyên môn</a>
-                <a href="#work" class="text-gray-300 hover:text-white block px-3 py-2 rounded-md text-base font-medium">Dự án</a>
-                <a href="#contact" class="text-gray-300 hover:text-white block px-3 py-2 rounded-md text-base font-medium">Liên hệ</a>
-            </div>
-        </div>
-    </nav>
-
-    <section id="home" class="relative pt-32 md:pt-40 px-6 lg:px-8 min-h-screen flex items-center overflow-hidden bg-gray-900">
-      <div class="absolute inset-0 z-0">
-            <!-- Đổi opacity-90 thành opacity-100 để ảnh gốc sáng và trong trẻo nhất -->
-            <img src="image/hero-bg.jpg" alt="Living room background" class="w-full h-full object-cover object-center opacity-92">
-            <!-- Thêm lớp backdrop-blur-md để làm mờ trên Mobile, và md:backdrop-blur-none để giữ độ nét trên Desktop -->
-            <div class="absolute inset-0 bg-gray-900/60 backdrop-blur-md md:backdrop-blur-none md:bg-gradient-to-r md:from-[#121212] md:via-[#121212]/48 md:to-transparent"></div>
-        </div>
-
-        <div class="relative z-10 max-w-7xl mx-auto w-full grid md:grid-cols-2 gap-8 items-center h-full">
-            <div class="order-2 md:order-1 pb-20 md:pb-0 z-20">
-                <span class="inline-block py-1 px-3 rounded-full bg-primary/20 text-primary border border-primary/30 text-sm font-semibold mb-6 fade-in-up backdrop-blur-sm">
-                    👋 Xin chào, tôi là Hoàng Văn An
-                </span>
-                <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight mb-6 leading-tight fade-in-up delay-100 drop-shadow-lg">
-                    Product & UI/UX <br>
-                    <span class="text-gradient drop-shadow-none">Designer</span>
-                </h1>
-                <p class="text-gray-200 text-lg mb-8 max-w-lg leading-relaxed fade-in-up delay-200 drop-shadow-md font-medium">
-                    Với hơn 10 năm kinh nghiệm, tôi chuyên thiết kế sản phẩm số đa nền tảng Mobile, Web, TV. Thế mạnh của tôi là khả năng kết hợp giữa nền tảng mỹ thuật đa phương tiện 2D & 3D và tư duy Production để tối ưu hóa từ ý tưởng đến phát hành.
-                </p>
-                <div class="flex flex-wrap gap-4 fade-in-up delay-300">
-                    <a href="#work" class="bg-primary hover:bg-indigo-600 text-white px-8 py-4 rounded-full font-medium transition duration-300 shadow-lg shadow-primary/30 flex items-center gap-2">
-                        Xem dự án <i class="fas fa-arrow-right text-sm"></i>
-                    </a>
-                    <a href="#contact" class="bg-gray-800/50 backdrop-blur-md hover:bg-gray-700/80 text-white border border-gray-500/50 px-8 py-4 rounded-full font-medium transition duration-300">
-                        Liên hệ 
-                    </a>
-                </div>
-            </div>
-
-            <div class="hidden md:flex order-1 md:order-2 relative justify-center md:justify-end h-full items-end pt-10 md:pt-0">
-                <img src="image/girl.png" alt="Girl using app" class="max-w-full h-auto max-h-[70vh] md:max-h-[85vh] object-contain object-bottom drop-shadow-[0_20px_50px_rgba(0,0,0,0.5)] fade-in-left">
-            </div>
-        </div>
-    </section>
-
-    <section id="services" class="py-24 bg-gray-900/50 border-y border-gray-800">
-        <div class="max-w-7xl mx-auto px-6 lg:px-8">
-            <div class="mb-16 md:text-center max-w-3xl mx-auto">
-                <h2 class="text-3xl md:text-5xl font-bold mb-6">Chuyên môn & Kỹ năng</h2>
-                <p class="text-gray-400 text-lg">Tôi luôn hướng tới sự cân bằng giữa mục tiêu kinh doanh và tỷ lệ giữ chân người dùng để đưa ra các phương án giải quyết vấn đề thuyết phục. </p>
-            </div>
-            
-            <div class="grid md:grid-cols-3 gap-8">
-                <!-- Skill 1 -->
-                <div class="bg-gray-800/50 p-8 rounded-3xl border border-gray-700/50 hover:bg-gray-800 transition duration-300 group">
-                    <div class="w-14 h-14 bg-primary/20 text-primary rounded-2xl flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform">
-                        <i class="fas fa-layer-group"></i>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-4">Product & UI/UX Design</h3>
-                    <p class="text-gray-400 leading-relaxed mb-6">
-                        Thiết kế giao diện trực quan và tối ưu trải nghiệm người dùng đa nền tảng Mobile App, Web, TV. Thế mạnh đặc biệt trong mảng ứng dụng truyền thông và giải pháp OTT.
-                    </p>
-                    <ul class="text-sm text-gray-500 space-y-2">
-                        <li><i class="fas fa-check text-primary mr-2"></i> Figma </li>
-                        <li><i class="fas fa-check text-primary mr-2"></i> Wireframing & Prototyping</li>
-                        <li><i class="fas fa-check text-primary mr-2"></i> Design System</li>
-                    </ul>
-                </div>
-                
-                <!-- Skill 2 -->
-                <div class="bg-gray-800/50 p-8 rounded-3xl border border-gray-700/50 hover:bg-gray-800 transition duration-300 group">
-                    <div class="w-14 h-14 bg-secondary/20 text-secondary rounded-2xl flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform">
-                        <i class="fas fa-palette"></i>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-4">Graphic Design & Layout</h3>
-                    <p class="text-gray-400 leading-relaxed mb-6">
-                        Sáng tạo hình ảnh minh họa, icon, video và animation cho các dự án số. Xử lý hình ảnh in ấn chất lượng cao và thiết kế bộ nhận diện thương hiệu truyền thông chuyên nghiệp.
-                    </p>
-                    <ul class="text-sm text-gray-500 space-y-2">
-                        <li><i class="fas fa-check text-secondary mr-2"></i> Adobe Photoshop, Illustrator</li>
-                        <li><i class="fas fa-check text-secondary mr-2"></i> Logo Design</li>
-                        <li><i class="fas fa-check text-secondary mr-2"></i> Brand Guidelines</li>
-                    </ul>
-                </div>
-
-                <!-- Skill 3 -->
-                <div class="bg-gray-800/50 p-8 rounded-3xl border border-gray-700/50 hover:bg-gray-800 transition duration-300 group">
-                    <div class="w-14 h-14 bg-green-500/20 text-green-400 rounded-2xl flex items-center justify-center text-2xl mb-6 group-hover:scale-110 transition-transform">
-                        <i class="fas fa-gamepad"></i>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-4">2D Game & Concept Art</h3>
-                    <p class="text-gray-400 leading-relaxed mb-6">
-                        Phát triển Concept Art cho các dự án game 2D. Triển khai các giải pháp kỹ thuật để tạo hiệu ứng và chuyển động mượt mà, góp phần nâng cao trải nghiệm người chơi và đạt mục tiêu doanh thu.
-                    </p>
-                    <ul class="text-sm text-gray-500 space-y-2">
-                        <li><i class="fas fa-check text-green-400 mr-2"></i> Spine animation </li>
-                        <li><i class="fas fa-check text-green-400 mr-2"></i> Concept game Design</li>
-                        <li><i class="fas fa-check text-green-400 mr-2"></i> Storyboarding</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="work" class="py-24 px-6 lg:px-8 max-w-7xl mx-auto">
-        <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-            <div>
-                <h2 class="text-3xl md:text-5xl font-bold mb-4">Dự án Nổi bật</h2>
-                <p class="text-gray-400 text-lg">Những dự án và sản phẩm thực tế tôi đã triển khai.</p>
-            </div>
-            
-            <div class="flex flex-wrap gap-2" id="portfolio-filters">
-                <button class="filter-btn active px-5 py-2 rounded-full border border-gray-700 text-sm font-medium transition" data-filter="all">Tất cả</button>
-                <button class="filter-btn px-5 py-2 rounded-full border border-gray-700 text-sm font-medium transition hover:border-primary text-gray-300 hover:text-white" data-filter="uxui">UX/UI & Product</button>
-                <button class="filter-btn px-5 py-2 rounded-full border border-gray-700 text-sm font-medium transition hover:border-primary text-gray-300 hover:text-white" data-filter="graphic">Graphic & 2D Art</button>
-                <button class="filter-btn px-5 py-2 rounded-full border border-gray-700 text-sm font-medium transition hover:border-primary text-gray-300 hover:text-white" data-filter="indie">Indie Game</button>
-            </div>
-        </div>
-
-        <div class="grid md:grid-cols-2 gap-8" id="portfolio-grid">
-            
-            <!-- Project 1: UI/UX OTT -->
-           <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="uxui">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="image/image_OTT.jpg" alt="OTT Application Design" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <button onclick="openModal('ott-modal')" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg cursor-pointer border-none outline-none">
-                            <i class="fas fa-expand"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-primary">UX/UI Multi-Platform</span>
-                        <span class="text-xs text-gray-500">Since 2022</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">Hệ sinh thái OTT / Multimedia</h3>
-                    <p class="text-gray-400 text-sm mb-4">Thiết kế UX/UI cho giải pháp truyền hình đa nền tảng. Quy chuẩn lưới 4/8pt cho Design system và 10-foot UI dành cho TV. </p>
-                    
-                    <div class="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-3">
-                        <span class="text-xs font-medium text-gray-500 uppercase">Đối tác:</span>
-                        <!-- Đã sửa thẻ span thành thẻ a với link tương ứng -->
-                          <!-- <a href="https://vtvgo.vn/" target="_blank" class="text-xs bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white px-2.5 py-1 rounded-md transition-colors cursor-pointer">VTVgo</a>
-                         <!-- <a href="https://on.vtvcab.vn/" target="_blank" class="text-xs bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 hover:text-white px-2.5 py-1 rounded-md transition-colors cursor-pointer">VTVcab</a>
-                        <!-- Giữ nguyên đối tác chưa có link -->
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">VTVgo</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">VTVcab</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">Galaxy 365</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">Anonet</span>
-                        
-                    </div>
-                </div>
-            </div>
-
-            <!-- Project 2: UI/UX Bảo hiểm số ABAcare -->
-            <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="uxui">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="image/baohiem.jpg" alt="ABACare Insurance UI" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <a href="https://abacare.vn/" target="_blank" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg">
-                            <i class="fas fa-arrow-up-right-from-square"></i>
-                        </a>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-primary">UX/UI WEB VAS MOBILE </span>
-                        <span class="text-xs text-gray-500">Since 2017</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">Bảo hiểm số ABAcare</h3>
-                    <p class="text-gray-400 text-sm mb-4">Thiết kế giao diện cho các trang web dịch vụ giá trị gia tăng (VAS) của các đối tác viễn thông và bảo hiểm.</p>
-                    
-                    <div class="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-3">
-                        <span class="text-xs font-medium text-gray-500 uppercase">Đối tác:</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">Mobifone</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">PVI</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">Epass</span>
-                        <a href="https://abacare.vn/" target="_blank" class="ml-auto text-xs text-primary hover:underline font-semibold flex items-center gap-1">
-                            Visit Site <i class="fas fa-external-link-alt text-[10px]"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Project 3: Illustrations and Banners -->
-            <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="graphic">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="image/drm.jpg" alt="Illustrations and Banners" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <button onclick="openModal('ill-modal')" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg cursor-pointer border-none outline-none">
-                            <i class="fas fa-expand"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-secondary">Graphic & Illustration</span>
-                        <span class="text-xs text-gray-500">Since 2012</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">Illustrations & Banners</h3>
-                    <p class="text-gray-400 text-sm mb-4">Thực hiện vẽ minh họa cho các tài liệu dự án, đồng thời lên concept và triển khai các banner truyền thông sáng tạo.</p>
-                </div>
-            </div>
-
-            <!-- Project 4: SaaS Dashboard System -->
-            <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="uxui">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="image/cms.jpg" alt="Dashboard UI" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <a href="Design System/index.html" target="_blank" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg">
-                            <i class="fas fa-arrow-up-right-from-square"></i>
-                        </a>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-primary">Web & Dashboard</span> <span class="text-xs text-gray-500">Since 2019</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">SaaS Dashboard System</h3>
-                    <p class="text-gray-400 text-sm mb-4">Phối hợp cùng BA phân tích luồng nghiệp vụ, xử lý các luồng người dùng (User Flow) phức tạp thành trải nghiệm đơn giản và trực quan. Nghiên cứu và xây dựng hệ thống Design System thống nhất.</p>
-                    
-                    <div class="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-3">
-                        <a href="Design System/Xcoin.html" target="_blank" class="ml-auto text-xs text-primary hover:underline font-semibold flex items-center gap-1">
-                            Visit Site <i class="fas fa-external-link-alt text-[10px]"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Project 5: Indie Game - Ball Magic -->
-            <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="indie">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="image/ballmagic.jpg" alt="Ball Magic Game" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" onerror="this.src='https://images.unsplash.com/photo-1614680376593-902f74cf0d41?auto=format&fit=crop&w=800&q=80'">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <a href="https://andesign0499-beep.github.io/ball-sort-frontend/" target="_blank" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg">
-                            <i class="fas fa-play"></i>
-                        </a>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-green-400">Game in development</span>
-                        <span class="text-xs text-gray-500">Since 2014</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">Ball Magic Mobile</h3>
-                    <p class="text-gray-400 text-sm mb-4">Nghiên cứu thuật toán và triển khai Gameplay. Phân tích tâm lý người chơi để tối ưu hóa vị trí và kịch bản hiển thị quảng cáo (Rewarded Ads), giúp tăng tỷ lệ tương tác tự nguyện.</p>
-                    
-                    <div class="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-3">
-                        <a href="https://andesign0499-beep.github.io/ball-sort-frontend/" target="_blank" class="ml-auto text-xs text-primary hover:underline font-semibold flex items-center gap-1">
-                            Chơi ngay <i class="fas fa-gamepad text-[10px]"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Project 6: Indie Game - Merge Camping -->
-            <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="indie">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="image/camping.jpg" alt="Merge Camping" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" onerror="this.src='https://images.unsplash.com/photo-1614680376593-902f74cf0d41?auto=format&fit=crop&w=800&q=80'">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <a href="https://andesign0499-beep.github.io/Camping/" target="_blank" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg">
-                            <i class="fas fa-play"></i>
-                        </a>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-green-400">Game in development</span>
-                        <span class="text-xs text-gray-500">2026</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">Merge Camping</h3>
-                    <p class="text-gray-400 text-sm mb-4">Phát triển thử nghiệm game casual độc lập với chủ đề hướng tới 1 nhóm khách hàng cụ thể.</p>
-                    
-                    <div class="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-3">
-                        <a href="https://andesign0499-beep.github.io/Camping/" target="_blank" class="ml-auto text-xs text-primary hover:underline font-semibold flex items-center gap-1">
-                            Chơi ngay <i class="fas fa-gamepad text-[10px]"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Project 7: Web App - Pdf Pro for Cua -->
-            <div class="project-card relative group rounded-3xl overflow-hidden bg-gray-800 border border-gray-700 portfolio-item" data-category="uxui">
-                <div class="aspect-[4/3] overflow-hidden bg-gray-900 relative">
-                    <img src="pdf/pdf.jpg" alt="Pdf Pro Tool" class="w-full h-full object-cover transition duration-500 group-hover:scale-105" onerror="this.src='https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=800&q=80'">
-                    <div class="project-overlay absolute inset-0 bg-gray-900/80 opacity-0 flex items-center justify-center backdrop-blur-sm">
-                        <a href="pdf/Cong-Cu-PDF.html" target="_blank" class="w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center text-xl hover:scale-110 transition shadow-lg">
-                            <i class="fas fa-arrow-up-right-from-square"></i>
-                        </a>
-                    </div>
-                </div>
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-xs font-semibold uppercase tracking-wider text-primary">Web App • Offline PDF Studio</span>
-                        <span class="text-xs text-gray-500">2026</span>
-                    </div>
-                    <h3 class="text-2xl font-bold mb-2">Pdf Pro Tool</h3>
-                    <p class="text-gray-400 text-sm mb-4">Bộ công cụ xử lý PDF 100% Offline ngay trên trình duyệt với trợ lý câu lệnh tự động, ghép/tách trang, chèn chữ ký tách nền và thiết kế mẫu hàng loạt.</p>
-                    
-                    <div class="flex flex-wrap items-center gap-2 border-t border-gray-700 pt-3">
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">100% Offline</span>
-                        <span class="text-xs bg-gray-900 border border-gray-700 text-gray-300 px-2.5 py-1 rounded-md">7 Ngôn ngữ</span>
-                        <a href="pdf/Cong-Cu-PDF.html" target="_blank" class="ml-auto text-xs text-primary hover:underline font-semibold flex items-center gap-1">
-                            Mở ứng dụng <i class="fas fa-file-pdf text-[10px]"></i>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-    </section>
-
-    <section id="contact" class="py-24 bg-gray-800/30 border-t border-gray-800">
-        <div class="max-w-4xl mx-auto px-6 lg:px-8 text-center">
-            <h2 class="text-3xl md:text-5xl font-bold mb-6">Liên hệ</h2>
-            <p class="text-gray-400 text-lg mb-10 max-w-2xl mx-auto">
-                Nếu bạn cần một giải pháp thiết kế sản phẩm số chuyên nghiệp, một UX/UI Designer đa năng có khả năng xây dựng bản demo tương tác thực tế trên đa thiết bị, vượt qua những giới hạn mô phỏng thông thường của Figma, hãy liên hệ với tôi!
-            </p>
-            
-            <a href="mailto:andesign0499@gmail.com" class="inline-block text-2xl md:text-4xl font-bold text-white hover:text-primary transition duration-300 mb-12 border-b-2 border-primary pb-2">
-                andesign0499@gmail.com
-            </a>
-
-            <div class="grid md:grid-cols-2 gap-8 text-left mt-8">
-                <div class="bg-gray-800 p-8 rounded-3xl border border-gray-700">
-                    <h3 class="text-xl font-bold mb-6">Gửi tin nhắn</h3>
-                    <!-- Form đã chuẩn bị thuộc tính name="" để sẵn sàng tích hợp backend -->
-                    <form onsubmit="event.preventDefault(); alert('Đây là giao diện mô phỏng. Để kích hoạt gửi email tự động, vui lòng liên kết với Formspree.io');" class="space-y-4">
-                        <div>
-                            <input type="text" name="name" placeholder="Tên của bạn" required class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition">
-                        </div>
-                        <div>
-                            <input type="email" name="email" placeholder="Email liên hệ" required class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition">
-                        </div>
-                        <div>
-                            <textarea name="message" placeholder="Nội dung trao đổi..." rows="4" required class="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition resize-none"></textarea>
-                        </div>
-                        <button type="submit" class="w-full bg-primary hover:bg-indigo-600 text-white font-medium py-3 rounded-xl transition duration-300">
-                            Gửi ngay
-                        </button>
-                    </form>
-                </div>
-
-                <div class="flex flex-col justify-center space-y-8 pl-0 md:pl-8">
-                    <div>
-                        <h4 class="text-sm text-gray-500 font-semibold uppercase tracking-wider mb-2">Điện thoại</h4>
-                        <p class="text-lg text-white font-medium">0989 196 701</p>
-                    </div>
-                    <div>
-                        <h4 class="text-sm text-gray-500 font-semibold uppercase tracking-wider mb-2">Vị trí</h4>
-                        <p class="text-lg text-white">Hà Nội, Việt Nam <br> <span class="text-gray-400 text-base"></span></p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- ============================================== -->
-    <!-- MODAL SLIDER CHO DỰ ÁN OTT -->
-    <!-- ============================================== -->
-    <div id="ott-modal" class="fixed inset-0 z-[100] hidden flex-col bg-black/95 backdrop-blur-md transition-opacity">
-        <button onclick="closeModal('ott-modal')" class="absolute top-6 right-6 z-50 text-white/60 hover:text-white text-3xl transition cursor-pointer">
-            <i class="fas fa-times"></i>
-        </button>
-
-        <div class="absolute top-6 left-1/2 -translate-x-1/2 z-50 flex gap-2 bg-gray-900/60 p-1.5 rounded-full border border-gray-700/50 backdrop-blur-md shadow-lg">
-            <button onclick="switchTab('ott', 'mobile')" id="tab-ott-mobile" class="ott-tab-ott px-6 py-2 rounded-full text-sm font-semibold text-white bg-primary transition shadow-md cursor-pointer">Mobile</button>
-            <button onclick="switchTab('ott', 'tablet')" id="tab-ott-tablet" class="ott-tab-ott px-6 py-2 rounded-full text-sm font-semibold text-gray-400 hover:text-white transition cursor-pointer">Tablet</button>
-            <button onclick="switchTab('ott', 'tv')" id="tab-ott-tv" class="ott-tab-ott px-6 py-2 rounded-full text-sm font-semibold text-gray-400 hover:text-white transition cursor-pointer">Smart TV</button>
-        </div>
-
-        <div class="flex-1 flex items-center justify-center relative w-full h-full px-16 py-20">
-            <button onclick="prevImage('ott')" id="btn-ott-prev" class="absolute left-6 z-50 text-white/50 hover:text-white text-4xl p-4 transition hidden cursor-pointer">
-                <i class="fas fa-chevron-left"></i>
-            </button>
-            <img id="modal-ott-img" src="" alt="Project Image" class="max-w-full max-h-[80vh] object-contain drop-shadow-2xl transition-opacity duration-300">
-            <p id="modal-ott-empty" class="text-gray-500 italic hidden text-lg">Đang cập nhật thiết kế mục này...</p>
-            <button onclick="nextImage('ott')" id="btn-ott-next" class="absolute right-6 z-50 text-white/50 hover:text-white text-4xl p-4 transition hidden cursor-pointer">
-                <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 text-gray-400 text-sm tracking-widest font-mono z-50 bg-black/50 px-4 py-1 rounded-full" id="counter-ott">1 / 1</div>
-    </div>
-
-    <!-- ============================================== -->
-    <!-- MODAL SLIDER CHO DỰ ÁN ILLUSTRATIONS & BANNERS -->
-    <!-- ============================================== -->
-    <div id="ill-modal" class="fixed inset-0 z-[100] hidden flex-col bg-black/95 backdrop-blur-md transition-opacity">
-        <button onclick="closeModal('ill-modal')" class="absolute top-6 right-6 z-50 text-white/60 hover:text-white text-3xl transition cursor-pointer">
-            <i class="fas fa-times"></i>
-        </button>
-
-        <div class="absolute top-6 left-1/2 -translate-x-1/2 z-50 flex gap-2 bg-gray-900/60 p-1.5 rounded-full border border-gray-700/50 backdrop-blur-md shadow-lg">
-            <button onclick="switchTab('ill', 'illustrations')" id="tab-ill-illustrations" class="ott-tab-ill px-6 py-2 rounded-full text-sm font-semibold text-white bg-primary transition shadow-md cursor-pointer">Illustrations and banners</button>
-            <button onclick="switchTab('ill', 'logoBrand')" id="tab-ill-logoBrand" class="ott-tab-ill px-6 py-2 rounded-full text-sm font-semibold text-gray-400 hover:text-white transition cursor-pointer">Logo Brand</button>
-        </div>
-
-        <div class="flex-1 flex items-center justify-center relative w-full h-full px-16 py-20">
-            <button onclick="prevImage('ill')" id="btn-ill-prev" class="absolute left-6 z-50 text-white/50 hover:text-white text-4xl p-4 transition hidden cursor-pointer">
-                <i class="fas fa-chevron-left"></i>
-            </button>
-            <img id="modal-ill-img" src="" alt="Project Image" class="max-w-full max-h-[80vh] object-contain drop-shadow-2xl transition-opacity duration-300">
-            <p id="modal-ill-empty" class="text-gray-500 italic hidden text-lg">Đang cập nhật thiết kế mục này...</p>
-            <button onclick="nextImage('ill')" id="btn-ill-next" class="absolute right-6 z-50 text-white/50 hover:text-white text-4xl p-4 transition hidden cursor-pointer">
-                <i class="fas fa-chevron-right"></i>
-            </button>
-        </div>
-        <div class="absolute bottom-8 left-1/2 -translate-x-1/2 text-gray-400 text-sm tracking-widest font-mono z-50 bg-black/50 px-4 py-1 rounded-full" id="counter-ill">1 / 1</div>
-    </div>
-
-    <footer class="py-8 text-center border-t border-gray-800">
-        <p class="text-gray-500 text-sm">
-            &copy; 2026 Hoàng Văn An. Thiết kế với đam mê ♥
-        </p>
-    </footer>
-
-    <script>
-        const btn = document.getElementById('mobile-menu-btn');
-        const menu = document.getElementById('mobile-menu');
-
-        btn.addEventListener('click', () => {
-            menu.classList.toggle('hidden');
-        });
-
-        const mobileLinks = menu.querySelectorAll('a');
-        mobileLinks.forEach(link => {
-            link.addEventListener('click', () => {
-                menu.classList.add('hidden');
-            });
-        });
-
-        window.addEventListener('scroll', () => {
-            const navbar = document.getElementById('navbar');
-            if (window.scrollY > 50) {
-                navbar.classList.add('shadow-lg');
-            } else {
-                navbar.classList.remove('shadow-lg');
-            }
-        });
-
-        const filterBtns = document.querySelectorAll('.filter-btn');
-        const portfolioItems = document.querySelectorAll('.portfolio-item');
-
-        filterBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                filterBtns.forEach(b => {
-                    b.classList.remove('active', 'bg-primary', 'text-white', 'border-primary');
-                    b.classList.add('text-gray-300', 'hover:text-white', 'hover:border-primary');
-                });
-                
-                btn.classList.add('active', 'bg-primary', 'text-white', 'border-primary');
-                btn.classList.remove('text-gray-300', 'hover:text-white');
-
-                const filterValue = btn.getAttribute('data-filter');
-
-                portfolioItems.forEach(item => {
-                    item.style.display = 'block';
-                    item.style.animation = 'none';
-                    item.offsetHeight; 
-
-                    if (filterValue === 'all' || item.getAttribute('data-category') === filterValue) {
-                        item.style.display = 'block';
-                        item.style.animation = 'fadeInUp 0.5s ease forwards';
-                    } else {
-                        item.style.display = 'none';
+                // Cho phép chạm để bỏ qua nhanh sau khi game đã tải xong & xem tối thiểu 1.2s
+                splash.addEventListener('pointerdown', function () {
+                    if (pageLoaded && (Date.now() - startTime) >= SKIP_AFTER_MS) {
+                        dismissSplash(true);
                     }
                 });
-            });
+
+                function tick() {
+                    if (dismissed) return;
+                    var elapsed = Date.now() - startTime;
+
+                    if (video && videoPlaying && video.duration && isFinite(video.duration) && video.duration > 0) {
+                        var videoRatio = Math.min(1, video.currentTime / video.duration);
+                        target = videoEnded ? 100 : Math.max(12, Math.min(99, 10 + videoRatio * 89));
+                    } else if (videoFailed) {
+                        target = pageLoaded
+                            ? Math.min(100, 15 + (elapsed / FALLBACK_SHOW_MS) * 85)
+                            : Math.min(85, 15 + (elapsed / FALLBACK_SHOW_MS) * 70);
+                    } else {
+                        // Video đang buffer khung đầu tiên
+                        target = Math.min(25, 8 + (elapsed / 1500) * 17);
+                    }
+
+                    progress += (target - progress) * (videoEnded ? 0.35 : 0.16);
+                    renderProgress(progress);
+
+                    var readyToDismiss = (videoEnded && pageLoaded)
+                        || (videoFailed && pageLoaded && elapsed >= FALLBACK_SHOW_MS);
+
+                    if (readyToDismiss && progress >= 98.5) {
+                        dismissSplash(false);
+                        return;
+                    }
+                    if (elapsed >= MAX_WAIT_MS) {
+                        dismissSplash(false);
+                        return;
+                    }
+                    requestAnimationFrame(tick);
+                }
+
+                document.addEventListener('DOMContentLoaded', function () {
+                    target = Math.max(target, 62);
+                });
+
+                window.addEventListener('load', function () {
+                    pageLoaded = true;
+                });
+
+                requestAnimationFrame(tick);
+            })();
+        </script>
+        <!-- NỀN LIỀN MẠCH TOÀN MÀN HÌNH: BG_GAME_HOME.JPG + 4 ĐÁM MÂY BAY -->
+        <div id="game-backdrop" class="game-backdrop" aria-hidden="true">
+            <div class="backdrop-sky"></div>
+            <div class="backdrop-clouds" id="backdrop-clouds">
+                <img data-src="assets/images_webp/ui/bg_all_may1.webp" class="backdrop-cloud cloud-1" alt="">
+                <img data-src="assets/images_webp/ui/bg_all_may2.webp" class="backdrop-cloud cloud-2" alt="">
+                <img data-src="assets/images_webp/ui/bg_all_may3.webp" class="backdrop-cloud cloud-3" alt="">
+                <img data-src="assets/images_webp/ui/bg_all_may4.webp" class="backdrop-cloud cloud-4" alt="">
+            </div>
+        </div>
+
+        <!-- HEADER DÙNG CHUNG CHO CẢ BÀN CHƠI & TRẠI CỦA TÔI -->
+        <header id="game-header">
+            <button id="btn-world-map" class="hud-icon-btn map-hud-btn profile-hud-btn" title="Hồ Sơ Trại Viên (Profile)" aria-label="Hồ Sơ Trại Viên">
+                <span class="ui-tray-3slice-bg" aria-hidden="true">
+                    <span class="ui-t3-left"></span>
+                    <span class="ui-t3-mid"></span>
+                    <span class="ui-t3-right"></span>
+                </span>
+                <img id="hud-player-avatar-img" class="hud-player-avatar-img" src="assets/images/avata/a01.jpg" alt="Ảnh đại diện">
+                <span id="current-lv-badge" class="lv-map-badge"><span class="lv-map-num">1</span></span>
+            </button>
+
+            <div class="hud-stats-group">
+                <div class="hud-stat-banner energy-banner" id="btn-refill-energy" title="Bấm để mở Trạm Tiếp Năng Lượng">
+                    <div class="hud-icon-badge-wrap energy-icon-wrapper">
+                        <img class="hud-stat-icon" src="assets/images_webp/ui/icon_nangluong.webp" alt="Năng lượng">
+                        <div class="sparkle-star star-1"></div>
+                        <div class="sparkle-star star-2"></div>
+                        <div class="sparkle-star star-3"></div>
+                        <img class="hud-add-btn" src="assets/images_webp/ui/icon_add.webp" alt="+">
+                    </div>
+                    <span id="energy-val" class="hud-stat-val">100</span>
+                </div>
+
+                <div class="hud-stat-banner gold-banner" id="btn-coin-shop" title="Vàng tích lũy (Dùng để mua đồ dựng Trại)">
+                    <div class="hud-icon-badge-wrap">
+                        <img class="hud-stat-icon" src="assets/images_webp/ui/icon_glod.webp" alt="Vàng">
+                    </div>
+                    <span id="coin-val" class="hud-stat-val">0</span>
+                </div>
+
+                <div class="hud-stat-banner ruby-banner" id="btn-gem-shop" title="Kim cương (Nhận khi qua màn, ghép Lv.8 & Cẩm Nang)">
+                    <div class="hud-icon-badge-wrap">
+                        <img class="hud-stat-icon" src="assets/images_webp/ui/icon_ruby.webp" alt="Kim cương">
+                        <img class="hud-add-btn" src="assets/images_webp/ui/icon_add.webp" alt="+">
+                    </div>
+                    <span id="gem-val" class="hud-stat-val">20</span>
+                </div>
+            </div>
+
+            <button id="btn-settings" class="hud-icon-btn setting-hud-btn" title="Cài đặt trò chơi">
+                <img src="assets/images_webp/ui/icon_setting.webp" alt="Cài đặt">
+            </button>
+        </header>
+
+        <!-- PHẦN TRÊN: CẢNH CẮM TRẠI (CO GIÃN THEO MÀN HÌNH), NHÂN VẬT & ĐƠN HÀNG CHUẨN MERGE -->
+        <section id="top-scene">
+            <!-- MÂY BAY MÀN CHƠI (ẨN ĐỂ ƯU TIÊN MÂY HOÀNG HÔN NỀN TRỜI MỚI) -->
+            <div id="top-scene-clouds" class="top-scene-clouds" style="display:none;" aria-hidden="true"></div>
+            <div class="top-header-spacer" aria-hidden="true"></div>
+
+            <!-- KHU VỰC HÀNG ĐỢI TRÁI + NÚT NHIỆM VỤ NGÀY + DẢI NPC & ĐƠN HÀNG CUỘN NGANG -->
+            <div id="scene-stage">
+                <div id="npc-stage-cloud" class="npc-stage-cloud" style="display:none;" aria-hidden="true">
+                    <img data-src="assets/images_webp/background/may1.webp" class="npc-stage-cloud-img" alt="">
+                </div>
+
+                <div id="npc-guide-wrap" class="npc-guide-wrap">
+                    <button id="npc-avatar-btn" class="npc-character-btn" title="Chạm vào nhân vật để trò chuyện & xem gợi ý">
+                        <img id="npc-avatar-img" class="npc-character-img" src="assets/images_webp/ui/character01.webp" alt="Nhân vật đồng hành">
+                    </button>
+                </div>
+
+                <div id="scene-right-column">
+                    <div id="npc-speech-bubble" class="npc-speech-bubble" style="display:none" title="Chạm để đóng hoặc xem gợi ý">
+                        <div class="talk-bg-3slice" aria-hidden="true">
+                            <div class="t3-left"></div>
+                            <div class="t3-mid"></div>
+                            <div class="t3-right"></div>
+                        </div>
+                        <div id="npc-speech-text" class="npc-speech-text"></div>
+                    </div>
+
+                    <!-- DẢI NGANG SÁT MÉP TRÊN BÀN CỜ: [Ô MÁY PHÁT CHỜ] + [NHIỆM VỤ 3d4h] + [CÁC NPC & KHAY ĐƠN CUỘN NGANG] -->
+                    <div id="merge-order-strip" class="merge-order-strip">
+                        <div id="merge-order-track" class="merge-order-track">
+                            <div id="order-strip-left-dock" class="order-strip-left-dock">
+                                <!-- NÚT MINI-GAME LẤY MẬT ONG (chỉ hiện khi đủ 5 vé) BÁM MÉP TRÁI PHÍA TRÊN DOCK -->
+                                <button id="btn-minigame-entry" class="minigame-entry-btn" type="button" style="display:none;" title="Mini-game Lấy Mật Ong (5 vé / lượt)">
+                                    <span class="minigame-entry-thumb-wrap">
+                                        <span class="ui-tray-3slice-bg" aria-hidden="true">
+                                            <span class="ui-t3-left"></span>
+                                            <span class="ui-t3-mid"></span>
+                                            <span class="ui-t3-right"></span>
+                                        </span>
+                                        <img src="assets/Minigame/matong/img_ve.png" class="minigame-entry-thumb" alt="Lấy Mật Ong">
+                                    </span>
+                                    <span class="ui-number-pill minigame-ticket-pill"><span id="minigame-ticket-label">5/5</span></span>
+                                </button>
+                                <div id="pending-gen-host" class="pending-gen-host"></div>
+                                <button id="btn-daily-pass" class="round-ui-btn order-strip-daily-round-btn" type="button" title="Lịch Điểm Danh 7 Ngày & Nhiệm Vụ Hàng Ngày">
+                                    <span class="round-ui-bg" aria-hidden="true"></span>
+                                    <img src="assets/images_webp/ui/icon_nhiemvu.webp?v=11.51" class="round-ui-icon daily-task-img" alt="Nhiệm vụ">
+                                    <span id="daily-pass-badge" class="ui-count-badge" style="display:none;">0</span>
+                                    <span class="ui-number-pill"><span id="daily-pass-timer-label">7d0h</span></span>
+                                </button>
+                            </div>
+
+                            <div id="orders-container" class="merge-orders-scroll"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PHẦN DƯỚI: KHUNG BÀN CỜ 7x9 & THANH FOOTER 3 THÀNH PHẦN -->
+        <section id="bottom-play-area">
+            <main class="board-container">
+                <div class="board-frame-wrapper">
+                    <!-- DẢI BỤI CỎ TRANG TRÍ 2 BÊN TRÁI & PHẢI BÀN CHƠI -->
+                    <div class="board-bushes board-bushes-left" aria-hidden="true">
+                        <img src="assets/images_webp/board/glass1.webp" class="board-bush bush-top" alt="">
+                        <img src="assets/images_webp/board/glass2.webp" class="board-bush bush-mid" alt="">
+                        <img src="assets/images_webp/board/glass3.webp" class="board-bush bush-bot" alt="">
+                    </div>
+                    <div class="board-bushes board-bushes-right" aria-hidden="true">
+                        <img src="assets/images_webp/board/glass2.webp" class="board-bush bush-top" alt="">
+                        <img src="assets/images_webp/board/glass3.webp" class="board-bush bush-mid" alt="">
+                        <img src="assets/images_webp/board/glass1.webp" class="board-bush bush-bot" alt="">
+                    </div>
+                    <div id="grid-board"></div>
+                </div>
+            </main>
+
+            <footer id="game-footer" class="board-bottom-bar">
+                <!-- 1. KHO ĐỒ TẠM (0/4) -->
+                <button id="btn-storage" class="round-ui-btn footer-round-btn btn-storage-ui" type="button" title="Kho Lưu Trữ Tạm (4 ô): Kéo đồ vào hoặc bấm để cất/lấy đồ">
+                    <span class="round-ui-bg" aria-hidden="true"></span>
+                    <img src="assets/images_webp/ui/icon_box.webp?v=11.50" class="round-ui-icon storage-box-img" alt="Kho đồ">
+                    <span class="ui-number-pill"><span id="storage-count-label">0/4</span></span>
+                </button>
+
+                <!-- 2. KHUNG THÔNG TIN VẬT PHẨM ĐANG CHỌN & NÚT BÁN (bg_item_home.webp) -->
+                <div id="board-item-info-bar" class="board-item-info-bar">
+                    <div class="board-info-left">
+                        <div class="board-info-title-row">
+                            <span id="board-info-title" class="board-info-title">Chạm vào vật phẩm</span>
+                            <button id="btn-item-chain-info" class="board-info-i-btn" type="button" style="display:none;" title="Xem vị trí trong Cẩm Nang" aria-label="Xem vị trí trong Cẩm Nang">i</button>
+                        </div>
+                        <div id="board-info-desc" class="board-info-desc">Chọn ô trên bàn để xem thông tin hoặc bán</div>
+                    </div>
+                    <div id="board-info-right" class="board-info-right" style="display:none;">
+                        <button id="btn-sell" class="board-inline-sell-btn" type="button" title="Bán vật phẩm đang chọn">
+                            <span id="sell-btn-text">Bán</span>
+                        </button>
+                        <div id="board-sell-price-row" class="board-sell-price-row">
+                            <span class="sell-plus-sign">+</span><span id="sell-price">10</span>
+                            <img id="board-sell-currency-icon" src="assets/images_webp/ui/icon_glod.webp" alt="Vàng">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. XEM TRẠI CỦA TÔI -->
+                <button id="btn-my-camp" class="round-ui-btn footer-round-btn btn-mycamp-ui" type="button" title="Xem trại của bạn">
+                    <span class="round-ui-bg" aria-hidden="true"></span>
+                    <img src="assets/images_webp/ui/icon_trai.webp" class="round-ui-icon camp-tent-img" alt="Xem trại">
+                    <span id="mycamp-notify-badge" class="ui-count-badge" style="display:none;">0</span>
+                </button>
+            </footer>
+        </section>
+
+        <!-- MÀN HÌNH TRẠI CỦA BẠN (MY CAMP SCREEN) -->
+        <div id="my-camp-screen" class="my-camp-screen" style="display: none;">
+            <!-- MÂY BAY NỀN HOÀNG HÔN CHO KHU TRẠI (PHÍA SAU ĐẢO) -->
+            <div class="backdrop-clouds mycamp-clouds" aria-hidden="true">
+                <img data-src="assets/images_webp/ui/bg_all_may1.webp" class="backdrop-cloud cloud-1" alt="">
+                <img data-src="assets/images_webp/ui/bg_all_may2.webp" class="backdrop-cloud cloud-2" alt="">
+                <img data-src="assets/images_webp/ui/bg_all_may3.webp" class="backdrop-cloud cloud-3" alt="">
+                <img data-src="assets/images_webp/ui/bg_all_may4.webp" class="backdrop-cloud cloud-4" alt="">
+            </div>
+
+            <!-- VIEWPORT KÉO (PAN) & ZOOM KHÔNG GIAN BÃI TRẠI -->
+            <div id="mycamp-viewport" class="mycamp-viewport">
+                <!-- SÂN KHẤU CẮM TRẠI: CHỨA CẢ ẢNH NỀN VÀ CÁC ITEM CÙNG TỌA ĐỘ CỐ ĐỊNH -->
+                <div id="mycamp-stage" class="mycamp-stage">
+                    <img id="mycamp-bg-img" class="mycamp-bg-img" src="assets/images_webp/background/bg_nuimatthan.webp" alt="Khu trại">
+                    <div class="mycamp-grid-overlay" id="mycamp-grid-overlay"></div>
+                    <div id="mycamp-items-container" class="mycamp-items-container"></div>
+                </div>
+            </div>
+
+            <!-- LỚP GRADIENT OVERLAY ĐÈ LÊN 20% PHÍA DƯỚI HÒN ĐẢO (POINTER-EVENTS: NONE) -->
+            <div id="mycamp-gradient-overlay" class="mycamp-gradient-overlay"></div>
+
+            <!-- RƯƠNG THƯỞNG CẤP ĐỘ (LEVEL CHEST) Ở MÀN HÌNH HOME DƯỚI NÚT CÀI ĐẶT -->
+            <div class="mycamp-right-tools">
+                <button id="btn-mycamp-level-chest" class="mycamp-level-chest-btn" type="button" title="Rương thưởng cấp độ" aria-label="Rương thưởng cấp độ">
+                    <img id="mycamp-level-chest-img" src="assets/images_webp/ui/icon_ruongdong.webp" class="mycamp-level-chest-img" alt="Rương thưởng cấp độ">
+                    <span id="mycamp-level-chest-badge" class="ui-count-badge mycamp-level-chest-badge" style="display:none;">0</span>
+                </button>
+            </div>
+
+            <!-- CỤM NÚT ĐÁY MÀN HÌNH "TRẠI CỦA BẠN": TRÁI (SHOP, CẨM NANG, ĐỔI ĐỒ TRẠI) — PHẢI (PLAY TIA CHỚP) -->
+            <div class="mycamp-bottom-actions">
+                <div class="mycamp-left-btns">
+                    <button id="btn-camp" class="round-ui-btn mycamp-round-btn" type="button" title="Cửa Hàng (Điểm đến & Thú cưng)">
+                        <span class="round-ui-bg" aria-hidden="true"></span>
+                        <img src="assets/images_webp/ui/icon_shop.webp" class="round-ui-icon" alt="Cửa hàng">
+                    </button>
+
+                    <button id="btn-book" class="round-ui-btn mycamp-round-btn" type="button" title="Cẩm Nang Vật Phẩm (Nhận thưởng mở khóa)">
+                        <span class="round-ui-bg" aria-hidden="true"></span>
+                        <img src="assets/images_webp/ui/icon_book.webp" class="round-ui-icon" alt="Khám phá">
+                        <span id="book-badge" class="ui-count-badge" style="display:none;">0</span>
+                    </button>
+
+                    <button id="btn-mycamp-decor" class="round-ui-btn mycamp-round-btn" type="button" title="Đổi đồ trang trí khu cắm trại">
+                        <span class="round-ui-bg" aria-hidden="true"></span>
+                        <img src="assets/images_webp/ui/icon_changeitemcam.webp" class="round-ui-icon" alt="Đổi đồ cắm trại">
+                    </button>
+                </div>
+
+                <button id="btn-mycamp-play" class="mycamp-play-icon-btn" type="button" title="Quay lại bàn chơi ghép đồ">
+                    <img src="assets/images_webp/ui/icon_play.webp" alt="Chơi tiếp">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Firebase SDK (Compat Version cho Web tĩnh — tải song song bằng defer) -->
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+
+    <!-- Bộ thư viện mã nguồn mở: Đồ họa WebGL (PixiJS + Filters + Particles) & Hoạt ảnh Juiciness (GSAP) -->
+    <script defer src="js/libs/pixi.min.js"></script>
+    <script defer src="js/libs/pixi-filters.js"></script>
+    <script defer src="js/libs/particle-emitter.min.js"></script>
+    <script defer src="js/libs/gsap.min.js"></script>
+    <script defer src="js/libs/MotionPathPlugin.min.js"></script>
+
+    <script defer src="js/i18n.js?v=12.42"></script>
+    <script defer src="js/config.js?v=12.43"></script>
+    <script defer src="js/data.js?v=11.86"></script>
+    <script defer src="js/engine.js?v=12.43"></script>
+    <script defer src="js/progress.js?v=12.42"></script>
+    <script defer src="js/firebase-sync.js?v=11.51"></script>
+    <script defer src="js/mycamp_config.js?v=12.43"></script>
+    <script defer src="js/visual_fx.js?v=12.43"></script>
+    <script defer src="js/camp.js?v=12.42"></script>
+    <script defer src="js/minigame_honey.js?v=12.16"></script>
+    <script defer src="js/onboarding.js?v=12.39"></script>
+    <script defer src="js/components/board.js?v=12.41"></script>
+    <script defer src="js/test_tool.js?v=12.41"></script>
+    <script>
+        // Tải 4 đám mây nền sau cùng (sau khi toàn bộ ảnh nền, giao diện & script đã tải xong)
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                var clouds = document.querySelectorAll('.backdrop-cloud[data-src]');
+                for (var i = 0; i < clouds.length; i++) {
+                    var el = clouds[i];
+                    var src = el.getAttribute('data-src');
+                    if (src) {
+                        el.setAttribute('src', src);
+                        el.removeAttribute('data-src');
+                    }
+                }
+            }, 150);
         });
-
-        // ==========================================
-        // CẤU HÌNH DỮ LIỆU SLIDER CHO CÁC MODAL
-        // ==========================================
-        const modalData = {
-            ott: {
-                categories: {
-                    mobile: ["image/OTT/Mobile/1.jpg", "image/OTT/Mobile/2.jpg", "image/OTT/Mobile/3.jpg", "image/OTT/Mobile/4.jpg", "image/OTT/Mobile/5.jpg", "image/OTT/Mobile/6.jpg"],
-                    tablet: ["image/OTT/Tablet/1.jpg", "image/OTT/Tablet/2.jpg", "image/OTT/Tablet/3.jpg", "image/OTT/Tablet/4.jpg", "image/OTT/Tablet/5.jpg", "image/OTT/Tablet/6.jpg"],
-                    tv: ["image/OTT/TV/1.jpg", "image/OTT/TV/2.jpg", "image/OTT/TV/3.jpg", "image/OTT/TV/4.jpg", "image/OTT/TV/5.jpg", "image/OTT/TV/6.jpg"]
-                },
-                currentCat: 'mobile',
-                currentIndex: 0
-            },
-            ill: {
-                categories: {
-                    illustrations: ["image/Illustrations-and-banners/1.jpg", "image/Illustrations-and-banners/2.jpg", "image/Illustrations-and-banners/3.jpg"],
-                    logoBrand: ["image/Logo-Brand/1.jpg", "image/Logo-Brand/2.jpg", "image/Logo-Brand/3.jpg","image/Logo-Brand/4.jpg","image/Logo-Brand/5.jpg","image/Logo-Brand/6.jpg","image/Logo-Brand/7.jpg","image/Logo-Brand/8.jpg","image/Logo-Brand/9.jpg"]
-                },
-                currentCat: 'illustrations',
-                currentIndex: 0
-            }
-        };
-
-        function openModal(modalId) {
-            const modal = document.getElementById(modalId);
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            document.body.style.overflow = 'hidden';
-            
-            if(modalId === 'ott-modal') {
-                switchTab('ott', 'mobile');
-            } else if(modalId === 'ill-modal') {
-                switchTab('ill', 'illustrations');
-            }
-        }
-
-        function closeModal(modalId) {
-            const modal = document.getElementById(modalId);
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            document.body.style.overflow = 'auto';
-        }
-
-        function switchTab(modalKey, category) {
-            modalData[modalKey].currentCat = category;
-            modalData[modalKey].currentIndex = 0;
-            
-            const tabs = document.querySelectorAll(`.ott-tab-${modalKey}`);
-            tabs.forEach(tab => {
-                tab.classList.remove('bg-primary', 'text-white', 'shadow-md');
-                tab.classList.add('text-gray-400');
-            });
-            
-            const activeTab = document.getElementById(`tab-${modalKey}-${category}`);
-            if(activeTab) {
-                activeTab.classList.remove('text-gray-400');
-                activeTab.classList.add('bg-primary', 'text-white', 'shadow-md');
-            }
-
-            renderModalImage(modalKey);
-        }
-
-        function renderModalImage(modalKey) {
-            const data = modalData[modalKey];
-            const images = data.categories[data.currentCat];
-            const imgElement = document.getElementById(`modal-${modalKey}-img`);
-            const emptyText = document.getElementById(`modal-${modalKey}-empty`);
-            const btnPrev = document.getElementById(`btn-${modalKey}-prev`);
-            const btnNext = document.getElementById(`btn-${modalKey}-next`);
-            const counter = document.getElementById(`counter-${modalKey}`);
-
-            if (!images || images.length === 0) {
-                imgElement.classList.add('hidden');
-                emptyText.classList.remove('hidden');
-                btnPrev.classList.add('hidden');
-                btnNext.classList.add('hidden');
-                counter.innerText = "0 / 0";
-                return;
-            }
-
-            imgElement.classList.remove('hidden');
-            emptyText.classList.add('hidden');
-            
-            imgElement.style.opacity = 0;
-            setTimeout(() => {
-                imgElement.src = images[data.currentIndex];
-                imgElement.style.opacity = 1;
-            }, 100);
-
-            counter.innerText = `${data.currentIndex + 1} / ${images.length}`;
-
-            if (data.currentIndex > 0) {
-                btnPrev.classList.remove('hidden');
-            } else {
-                btnPrev.classList.add('hidden');
-            }
-
-            if (data.currentIndex < images.length - 1) {
-                btnNext.classList.remove('hidden');
-            } else {
-                btnNext.classList.add('hidden');
-            }
-        }
-
-        function nextImage(modalKey) {
-            const data = modalData[modalKey];
-            const images = data.categories[data.currentCat];
-            if (images && data.currentIndex < images.length - 1) {
-                data.currentIndex++;
-                renderModalImage(modalKey);
-            }
-        }
-
-        function prevImage(modalKey) {
-            const data = modalData[modalKey];
-            if (data.currentIndex > 0) {
-                data.currentIndex--;
-                renderModalImage(modalKey);
-            }
-        }
     </script>
 </body>
 </html>
